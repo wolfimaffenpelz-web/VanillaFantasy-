@@ -131,7 +131,8 @@ class Structure(unittest.TestCase):
 
     def test_property_contract(self):
         props=properties(SHADERS/'shaders.properties')
-        fixed={'oldLighting','oldHandLight','clouds','sun','moon','stars','screen','sliders'}
+        fixed={'oldLighting','oldHandLight','clouds','sun','moon','stars','screen','sliders',
+               'program.deferred.enabled'}
         for key,value in props.items():
             self.assertTrue(key in fixed or key.startswith(('screen.','profile.','uniform.float.','blend.')),key)
             if key.startswith('blend.'):

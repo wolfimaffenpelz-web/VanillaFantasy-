@@ -11,12 +11,15 @@ keine zusätzliche Beleuchtungsmod.
 shadow                         -> Tiefenkarte für Sonne/Mond
 gbuffers_skybasic               -> prozeduraler Himmel im Szenenbuffer
 gbuffers_*                     -> Forward-Licht, Material und Nebel
+deferred (Oberwelt, optional)  -> Kopie der opaken Szene für Wasserreflexionen
 gbuffers_water                 -> Alpha-Wasser / Glas-Fallback
 final                          -> Bloom, Unterwasserabsorption, Tonemapping, sRGB
 ```
 
-Ein zusätzlicher Vollbildpass (`final`), kein Compute, keine History, keine
-Gbuffer-Normalen oder temporale Rekonstruktion. `colortex0` ist lineares RGBA16F.
+`colortex0` ist lineares RGBA16F. Bei aktiven Landschaftsreflexionen kopiert
+`deferred` den opaken Farbstand in `colortex3` (RGBA16F), bevor Iris
+transparente Geometrie rendert. Der Wasserpass verwendet dazu die passende
+opake Tiefe aus `depthtex1`. Das Performance-Profil überspringt die Kopie.
 Bei aktivierter Wasser-Biomglättung kommen zwei RGBA16F-Ziele hinzu:
 `colortex1` speichert lineare Wasserfarbe und lineare View-Tiefe, `colortex2` den
 diffusen Farbkoeffizienten einschließlich Alpha/Nebel und die Flächenausrichtung.
@@ -58,7 +61,8 @@ Sampler. Deaktivierte Schatten besitzen keinen aktiven Schatten-Sampler.
 | color | sRGB/Linear, Highlight-Schulter, finale Ausgabe |
 | lighting, shadow | Sonne/Mond, Umgebungs-/Blocklicht, begrenztes PCF |
 | material | Eigenemission explizit zugeordneter Oberflächen |
-| water | Normalenwellen, Fresnel, Himmel/Glanz und Tiefen-Alpha |
+| water | Normalenwellen, Fresnel, Sonnenreflex, Kaustik und Tiefen-Alpha |
+| water_reflection | Suche sichtbarer Reflexionstreffer in opaker Farbe und Tiefe |
 | water_blend | acht weltmaßstäbliche, tiefen-/flächengeführte Farbsamples; nur diffuse Wasserfarbe wird korrigiert |
 | glare | gerichteter warmer Lichtschleier bei sichtbarer Sonne |
 | sky, clouds | Himmelsverlauf, runde Himmelskörper, acht Mondphasen, 2D-Wolken |
@@ -70,8 +74,10 @@ Sampler. Deaktivierte Schatten besitzen keinen aktiven Schatten-Sampler.
 Includes beginnen an `shaders/` und verwenden eindeutige Guards. Optionen haben
 zentrale Definitionen und diskrete Wertelisten. Numerische Compile-Time-Schalter
 entfernen optionale Module. Schleifen sind begrenzt: maximal neun Schatten-
-und acht Bloom-Samples. Wasser verwendet einen Oberflächentextur- und einen
-Tiefensample. Die 2D-Wolken benötigen keinen eigenen Vollbildpass.
+und acht Bloom-Samples. Wasser verwendet zusätzlich zur Oberflächentextur einen
+Tiefensample für die Transparenz. Reflexionsstrahlen verwenden maximal 14
+Tiefensamples in Balanced und 24 in Quality. Bei bis zu zwei möglichen
+Treffern folgen je vier Verfeinerungsschritte und eine abschließende Tiefenprüfung.
 
 ## Licht- und Farbverträge
 
@@ -92,17 +98,17 @@ Iris-Schattenraster und Reichweiten-Fade begrenzen Fehler. Kamerastabilität,
 Acne/Peter-Panning und verschiedene Sonnenstände müssen im Spiel abgestimmt
 werden; generische Kompilierung belegt diese Bildqualität nicht.
 
-Wasser erhält den Vertex-Biomtint, leicht an eine gemeinsame Wassergrundfarbe
-angeglichen und stärker gesättigt. Normalenwellen und Himmelreflexion sind
-ruhiger; Fresnel überblendet die Oberfläche auch bei flachen Blickwinkeln nicht
-vollständig mit dem hellen Himmel. Seitenflächen verwenden die animierte
-Vanilla-Fließtextur kräftiger und erhalten keinen Spiegelglanz.
+Wasser verwendet den Vertex-Biomtint. Auf Oberseiten kommt ein Türkiston hinzu.
+Wellen verformen die Oberflächennormalen. Bei flachem Blickwinkel wächst der
+Spiegelanteil. Seitenflächen beziehen ihre Muster aus der animierten
+Vanilla-Fließtextur.
 
-Skalares tiefenabhängiges Alpha erhält
-gewöhnliches sortiertes Blending, ist jedoch keine exakte spektrale Transmission.
-Bei untergetauchter Kamera erfolgt einmalig kanalabhängige Absorption anhand von
-Tiefe und Spiel-Fogtint. Himmelsreflexionen haben ein definiertes Fallback,
-bilden aber keine Umgebungsgeometrie ab. Wasserwellen ändern nur Normalen.
+Tiefenabhängiges Alpha erhält die Sicht auf den flachen Grund. Animierte
+Kaustikmuster folgen seiner Weltposition und verblassen in tiefem oder
+verschattetem Wasser. Bei untergetauchter Kamera erfolgt kanalabhängige
+Absorption anhand von Tiefe und Spiel-Fogtint. Reflexionstreffer stammen aus
+sichtbarer opaker Geometrie oberhalb der Wasserfläche. Bei fehlender Information
+und zum Bildrand hin geht die Landschaftsreflexion in eine Himmelsreflexion über.
 
 Die Biomglättung projiziert acht benachbarte Punkte in der jeweiligen Wasser-
 ebene in Bildschirmkoordinaten und prüft Wasser-Maske, Orientierung, Tiefe und
@@ -119,8 +125,7 @@ Blickwinkel. Sonne hinter Terrain, außerhalb des Bilds, bei Regen oder unter
 Wasser erzeugt keine entsprechende Blendwirkung; die 2D-Wolken dämpfen sie.
 Keine temporale Belichtungsanpassung, Strahlen oder Lens-Flares.
 
-Balanced nutzt 2048er Schatten, 80 Blöcke und vier PCF-Samples. Keine SSR,
-Volumetrik, Screen-Space-GI oder zusätzlicher AO-Pass. Bloom ist ein kleiner
+Balanced nutzt 2048er Schatten, 80 Blöcke und vier PCF-Samples. Bloom ist ein kleiner
 Sparse-Filter, keine Blur-Pyramide. Ein GPU-Profiling im Spiel liegt nicht vor;
 aus dem Kostenbudget werden keine FPS-Versprechen abgeleitet. Wasser-Biomglättung
 erhöht Bufferbedarf und Texturzugriffe, jedoch nicht die Anzahl der Vollbildpässe.

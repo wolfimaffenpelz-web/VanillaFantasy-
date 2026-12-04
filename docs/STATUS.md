@@ -9,6 +9,7 @@ mit ausgeführten generischen Tests, **kein im Spiel verifiziertes Release**.
 | Sonne/Mond, Grundhelligkeit, Blocklicht, Eigenemission | ja | GLSL/Render/Numerik | offen |
 | 1/4/9-Sample-PCF und Reichweiten | ja | GLSL/Tiefenvergleich | Bildstabilität offen |
 | Biomwasser, Normalenwellen, Himmelreflex, Tiefen-Alpha | ja | GLSL/Render/Numerik | Sonderfälle offen |
+| Uferreflexionen, HDR-Sonnenreflex und Lichtmuster im Flachwasser | ja | GLSL/Render/Numerik | Sichtprüfung und Laufzeitkosten offen |
 | Unterwasserabsorption | ja | GLSL/Render/Numerik | Sicht/Übergänge offen |
 | Himmel, runde Sonne, acht Mondphasen, 2D-Wolken | ja | GLSL/Render/Numerik | Darstellung offen |
 | Oberwelt, Nether und End | ja | Programme aller Dimensionen | Übergänge offen |
@@ -29,6 +30,11 @@ der subjektive Eindruck und die MRT-/Blending-Integration von Alpha 3 müssen
 noch im Spiel geprüft werden. Die komplette manuelle Matrix gilt weiterhin
 nicht als abgenommen.
 
+Die anschließende Überarbeitung nach der Ufer-Referenz ergänzt
+Landschaftsreflexionen aus sichtbarer opaker Geometrie, mehr Transparenz am
+Ufer und animierte Kaustikmuster im flachen Wasser. Die tatsächliche
+Iris-Integration und Bildqualität bleiben Teil der manuellen Abnahme.
+
 ## Bekannte Einschränkungen
 
 - Minecraft-Start, Iris-Shadertransformation, Sodium-Attributbindung und die
@@ -36,7 +42,8 @@ nicht als abgenommen.
   und generische Kompilierung garantieren diese Integration nicht.
 - Keine verfügbare RTX 2080 und kein installierter Minecraft-Testclient.
   120 FPS und 1%-Low-Werte bleiben ungemessen. Software-Mesa ist kein Benchmark.
-- Reflexionen zeigen Himmel/Lichtreflexe, keine Umgebungsgeometrie. Keine SSR.
+- Landschaftsreflexionen verwenden sichtbare opake Geometrie und wechseln
+  bei fehlenden Treffern zur Himmelsreflexion.
 - Oberflächenwasser verwendet skalare Tiefen-Transparenz. Mehrere transparente
   Schichten, Wasser hinter Glas, Wasserfälle, Sortierung und Partikel sind im
   Spiel zu prüfen; es wird kein allgemeiner Transparenzfix behauptet.
@@ -78,5 +85,5 @@ bedürfen gesonderter Benchmarks.
    Integrationsfehler vor weiteren Effekten beheben.
 2. Schattenbias, Nacht-/Höhlenhelligkeit und Wasser-/Glas-Sortierung abstimmen.
 3. RTX-2080-Baseline und alle Profile messen, danach GPU-Kosten optimieren.
-4. Anschließend SSR mit Himmel-Fallback, niedrig aufgelöste volumetrische
-   Wolken und Screen-Space-Indirektlicht untersuchen.
+4. Anschließend niedrig aufgelöste volumetrische Wolken und
+   Screen-Space-Indirektlicht untersuchen.

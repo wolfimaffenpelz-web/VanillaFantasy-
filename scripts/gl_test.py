@@ -95,7 +95,7 @@ def render(program, w, h, uniforms=None, samplers=None, draw=None, targets=1, ba
             GL.glUniform1f(loc, value)
     samplers=dict(samplers or {})
     fixture_textures=[]
-    for name,clear in (('colortex1',0.0),('colortex2',0.0),('depthtex0',1.0)):
+    for name,clear in (('colortex1',0.0),('colortex2',0.0),('colortex3',0.0),('depthtex0',1.0)):
         if name not in samplers and GL.glGetUniformLocation(program,name)>=0:
             tex=texture(np.full((1,1,4),clear,dtype=np.float32))
             samplers[name]=tex
@@ -334,20 +334,99 @@ def appearance_tests():
     body='''uniform vec3 testPosition; uniform vec3 testNormal; uniform vec3 testTexture;
         void main() { gl_FragColor=wfWater(testPosition,testNormal,vec3(0.18,0.42,0.72),testTexture,vec2(15.5/16.0)); }'''
     program=fixture(('lighting','water'),body,{'SHADOWS':'0'})
-    depth=texture(np.full((1,1,4),0.97,dtype=np.float32))
+    projection=perspective(1)
+    shallow=texture(np.full((1,1,4),projected_depth(projection, 5.25),dtype=np.float32))
+    deep=texture(np.full((1,1,4),projected_depth(projection, 18.0),dtype=np.float32))
+    view=np.eye(4,dtype=np.float32)
+    view[:3,:3]=[[1,0,0],[0,0,-1],[0,1,0]]
     base={'testPosition':(0.0,-5.0,0.0),'testNormal':(0.0,1.0,0.0),'testTexture':(0.7,0.7,0.7)}
-    surface=render(program,2,2,base,{'depthtex1':depth})
-    assert surface[0,0,3]>0.55, 'surface remains too transparent from above'
+    overhead=base|{'gbufferModelView':view,'gbufferModelViewInverse':view.T,
+                   'sunPosition':(100.0,0.0,0.0)}
+    surface=render(program,1,1,overhead,{'depthtex1':shallow})
+    deep_surface=render(program,1,1,overhead,{'depthtex1':deep})
+    assert surface[0,0,3]<0.23 and deep_surface[0,0,3]>0.70, 'shallow and deep opacity must differ'
     assert surface[0,0,2]>surface[0,0,0]*2.0, 'water color washed out'
     falling=base|{'testPosition':(0.0,0.0,-5.0),'testNormal':(0.0,0.0,1.0)}
-    a=render(program,2,2,falling|{'testTexture':(0.2,0.2,0.2)},{'depthtex1':depth})
-    b=render(program,2,2,falling|{'testTexture':(0.8,0.8,0.8)},{'depthtex1':depth})
+    a=render(program,2,2,falling|{'testTexture':(0.2,0.2,0.2)},{'depthtex1':deep})
+    b=render(program,2,2,falling|{'testTexture':(0.8,0.8,0.8)},{'depthtex1':deep})
     assert a[0,0,3]>0.85 and b[0,0,2]>a[0,0,2]*1.4, 'waterfall flow texture/opacity lost'
     no_reflections=fixture(('lighting','water'),body,{'SHADOWS':'0','WATER_REFLECTIONS':'0'})
-    assert np.allclose(render(no_reflections,2,2,falling,{'depthtex1':depth}),
-                       render(program,2,2,falling,{'depthtex1':depth}),atol=1e-6), 'waterfall receives mirror highlights'
-    GL.glDeleteTextures([depth]); GL.glDeleteProgram(program); GL.glDeleteProgram(no_reflections)
-    print('PASS: saturated surface opacity from above, denser animated waterfall color without mirror streaks')
+    assert np.allclose(render(no_reflections,2,2,falling,{'depthtex1':deep}),
+                       render(program,2,2,falling,{'depthtex1':deep}),atol=1e-6), 'waterfall receives mirror highlights'
+    GL.glDeleteTextures([shallow,deep]); GL.glDeleteProgram(program); GL.glDeleteProgram(no_reflections)
+    print('PASS: clear tinted shallows, denser deep water and waterfall flow without mirror streaks')
+
+def projected_depth(projection, distance):
+    p=projection@np.array([0,0,-distance,1],dtype=np.float32)
+    return float(p[2]/p[3]*0.5+0.5)
+
+def water_reflection_test():
+    w, h = 64, 48
+    projection = perspective(w/h)
+    scene = np.ones((h,w,4), dtype=np.float32)
+    scene[:,:,:3] = (1.75,0.15,0.05)
+    opaque = texture(scene)
+    copy = compile_program(source(SHADERS/'deferred.vsh'), source(SHADERS/'deferred.fsh'), 'opaque HDR copy')
+    snapshot = render(copy,w,h,samplers={'colortex0':opaque},target_formats=[GL.GL_RGBA16F])
+    assert np.allclose(snapshot,scene,atol=0.001), 'deferred copy lost HDR scene data'
+    GL.glDeleteProgram(copy)
+
+    color = texture(snapshot)
+    bank = texture(np.full((h,w,4),projected_depth(projection,14.0),dtype=np.float32))
+    sky = texture(np.full((h,w,4),1.0,dtype=np.float32))
+    body = '''uniform vec3 testDirection;
+        void main() { gl_FragColor=wfSceneReflection(vec3(0,-1.3,-4),wfNormalize(testDirection)); }'''
+    for level in ('1','2'):
+        overrides = {'SHADOWS':'0','WATER_REFLECTIONS':level}
+        program = fixture(('lighting','water'),body,overrides)
+        def trace(direction, depth):
+            return render(program,w,h,{'testDirection':direction},
+                          {'colortex3':color,'depthtex1':depth})[h//2,w//2]
+        hit = trace((0.0,0.31,-0.95),bank)
+        assert np.allclose(hit[:3],scene[0,0,:3],atol=0.001) and hit[3]>0.9, hit
+        assert trace((0.0,0.31,-0.95),sky)[3]==0.0, 'a sky pixel became a geometry hit'
+        assert trace((0.0,-0.31,-0.95),bank)[3]==0.0, 'reflection picked up submerged terrain'
+        assert trace((1.0,0.31,-0.2),bank)[3]==0.0, 'reflection hit after leaving the viewport'
+        GL.glDeleteProgram(program)
+
+    body = '''void main() {
+        vec4 water = wfWater(vec3(0,-1.3,-4),vec3(0,1,0),vec3(0.18,0.42,0.72),vec3(0.7),vec2(15.5/16.0));
+        gl_FragColor = vec4(water.rgb * water.a, water.a);
+    }'''
+    overrides = {'SHADOWS':'0','WATER_WAVES':'0','CLOUDS':'0'}
+    enabled = fixture(('lighting','water'),body,overrides|{'WATER_REFLECTIONS':'1'})
+    disabled = fixture(('lighting','water'),body,overrides|{'WATER_REFLECTIONS':'0'})
+    assert GL.glGetUniformLocation(disabled,'colortex3')<0
+    samplers = {'colortex3':color,'depthtex1':bank}
+    reflected = render(enabled,w,h,samplers=samplers)
+    baseline = render(disabled,w,h,samplers=samplers)
+    assert reflected[h//2,w//2,0] > baseline[h//2,w//2,0]+0.20, 'bank color missing from water'
+    assert np.allclose(render(enabled,w,h,samplers=samplers|{'depthtex1':sky}),
+                       render(disabled,w,h,samplers=samplers|{'depthtex1':sky}),atol=1e-6), 'sky fallback differs'
+    sun = {'sunPosition':(0.0,1.3,-4.0)}
+    sunny = render(enabled,w,h,sun,samplers|{'depthtex1':sky})
+    rainy = render(enabled,w,h,sun|{'rainStrength':1.0},samplers|{'depthtex1':sky})
+    assert sunny[h//2,w//2,0]>1.5 and rainy[h//2,w//2,0]<0.6, 'water glint lacks HDR or rain gating'
+    GL.glDeleteProgram(enabled); GL.glDeleteProgram(disabled)
+    GL.glDeleteTextures([opaque,color,bank,sky])
+    print('PASS: opaque HDR copy, terrain reflections in both modes, sky fallback and sun glint')
+
+def water_caustics_test():
+    program = fixture(('lighting','water'),'''uniform float testDepth;
+        void main() {
+            vec3 bottom = vec3(wfTex.x,0.0,wfTex.y) * 5.0;
+            gl_FragColor = vec4(vec3(wfCaustics(bottom,testDepth,wfSunDir())),1.0);
+        }
+    ''',{'WATER_WAVES':'2'})
+    params = {'sunPosition':(10.0,8.0,-6.0),'testDepth':0.65}
+    first = render(program,32,32,params)[:,:,0]
+    later = render(program,32,32,params|{'frameTimeCounter':1.2})[:,:,0]
+    deep = render(program,32,32,params|{'testDepth':5.0})[:,:,0]
+    dry = render(program,32,32,params|{'testDepth':0.0})[:,:,0]
+    assert first.max()>0.45 and np.abs(first-later).mean()>0.08, 'shallow caustics lost pattern or animation'
+    assert deep.max()<first.max()*0.06 and dry.max()==0.0, 'caustics must fade with depth'
+    GL.glDeleteProgram(program)
+    print('PASS: animated caustics in shallows fade with depth')
 
 def water_blend_test(face=3):
     w,h=128,64
@@ -364,10 +443,7 @@ def water_blend_test(face=3):
     sun=view[:3,:3]@np.array([0,100,0],dtype=np.float32)
     matrices={'gbufferModelView':view,'gbufferModelViewInverse':inverse,
               'sunPosition':tuple(float(x) for x in sun),'moonPosition':tuple(float(-x) for x in sun)}
-    def depth_at(z):
-        p=projection@np.array([0,0,z,1],dtype=np.float32)
-        return float(p[2]/p[3]*0.5+0.5)
-    background=texture(np.full((1,1,4),depth_at(-12),dtype=np.float32))
+    background=texture(np.full((1,1,4),projected_depth(projection,12.0),dtype=np.float32))
     def draw(p):
         GL.glMatrixMode(GL.GL_PROJECTION); GL.glLoadMatrixf(projection.T.copy())
         GL.glMatrixMode(GL.GL_MODELVIEW); GL.glLoadMatrixf(view.T.copy())
@@ -454,6 +530,8 @@ def main():
     numeric_tests()
     geometry_test()
     appearance_tests()
+    water_reflection_test()
+    water_caustics_test()
     for face in (1,2,3): water_blend_test(face)
     output_test()
     print(f'PASS: {count} program variants compiled and linked')

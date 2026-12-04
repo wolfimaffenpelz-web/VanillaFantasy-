@@ -12,25 +12,26 @@ Folgeversionen sind nicht als unterstützt freigegeben.
 
 Warme Sonne, goldene Dämmerung, kühles Mondlicht, lesbare Höhlen,
 Vanilla-Blocklicht mit eigener Helligkeitskurve, Material-Eigenemission,
-PCF-Schatten, biomgefärbtes Wasser mit Normalenwellen und Himmelsreflexionen,
+PCF-Schatten, biomgefärbtes Wasser mit Wellen, Lichtmustern im Flachwasser und Spiegelungen,
 Unterwasserabsorption, runde Himmelskörper mit acht Mondphasen, 2D-Wolken und
 eigene Lichtstimmungen für Nether und End.
 
 Vanilla-AO, sparsames Bloom, kleine Pflanzenbewegungen und Nässeglanz sind
 konfigurierbar. Experimentelles Handlicht ist standardmäßig aus und kennt keine
-Hindernisse. Keine SSR, volumetrischen Wolken oder farbige Lichtausbreitung.
+Hindernisse.
 
 | Profil | Schatten | Filter | Wasser | AO | Nässe |
 | --- | --- | --- | --- | --- | --- |
 | Performance | 48 Blöcke / 1024 | 1 Sample | einfache Wellen, Himmel | 0,4 | aus |
-| Balanced (Standard) | 80 / 2048 | 4 Samples | zusätzliche Wellen, Glanz | 0,7 | aus |
-| Quality | 128 / 4096 | 9 Samples | etwas kräftigere Glanzlichter | 1,0 | an |
+| Balanced (Standard) | 80 / 2048 | 4 Samples | Flachwasser-Lichtmuster, Sonnenreflexe, sichtbare Landschaft | 0,7 | aus |
+| Quality | 128 / 4096 | 9 Samples | längere Reflexionsstrahlen, zusätzliche Wolkenreflexion | 1,0 | an |
 
-Sonne und Mond sind seit Alpha 3 deutlich größer. Sichtbare Sonne erzeugt einen
-abschaltbaren warmen Blend-Effekt; Tageslicht und Schatten sind kräftiger.
-Wasser ist satter und deckender, Wasserfälle behalten mehr Fließtextur ohne
-helle Spiegelstreifen. Wasser-Biomübergänge werden in Balanced über 2 und in
-Quality über 4 Blöcke geglättet; Performance deaktiviert diesen Zusatzpfad.
+Sonne und Mond erscheinen größer als in Alpha 2. Tiefes Sonnenlicht wärmt helle
+Flächen und erzeugt Glanz auf den Wasserwellen. Der Grund bleibt im flachen
+Wasser sichtbar. Bei flachem Blickwinkel spiegeln sich Himmel und sichtbare
+Ufergeometrie stärker. Außerhalb des Bilds übernimmt der Himmel die Reflexion.
+Wasserfälle behalten ihre Fließtextur. Die Profile Balanced und Quality glätten
+Wasser-Biomübergänge über 2 beziehungsweise 4 Blöcke.
 
 Alle Profile verwenden 2D-Wolken. Individuelle Änderungen erscheinen nativ als
 **Custom**. Profile setzen sämtliche Packoptionen zurück; Balanced entspricht
