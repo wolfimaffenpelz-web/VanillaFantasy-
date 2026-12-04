@@ -30,6 +30,10 @@ def expected():
                 result[SHADERS/directory/f'{name}.{stage}'] = (
                     f'#version 330 compatibility\n#define WF_DIMENSION {dimension}\n'
                     + f'#include "/program/{program}.{stage}"\n')
+    for stage in ('vsh', 'fsh'):
+        result[SHADERS/f'deferred.{stage}'] = (
+            '#version 330 compatibility\n'
+            + f'#include "/program/deferred.{stage}"\n')
     return result
 
 if __name__ == '__main__':

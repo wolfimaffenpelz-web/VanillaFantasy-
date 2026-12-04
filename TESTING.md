@@ -64,8 +64,12 @@ Numerik-/Renderprüfungen verwenden den tatsächlichen GLSL-Code:
   sichtbarer/verdeckter Sonne, Regen, Blick weg von der Sonne, Abschaltung und
   untergetauchter Kamera. Die Tests prüfen die Blend-Abschattung und den
   Helligkeitsunterschied, nicht das subjektive Blendempfinden im Spiel.
-- Wasser von oben: deutlich höhere Deckkraft und gesättigte Farbe. Wasserfälle:
-  stärkere Texturmodulation und keine Himmelsglanzlichter auf Seitenflächen.
+- Wasser von oben zeigt den seichten Grund und nimmt bei größerer Tiefe an
+  Deckkraft zu. Wasserfälle behalten ihren stärkeren Texturkontrast.
+- Die HDR-Kopie dient in beiden Landschaftsreflexionsstufen als Quelle für
+  sichtbare Ufer. Geprüft werden gültige Treffer, Himmel als Fallback,
+  Verdeckung durch den Bildrand, Sonnenreflexe bei klarem Wetter und Regen
+  sowie die Animation und begrenzte Tiefe der Lichtmuster im Flachwasser.
 - Echte Water-Einstiegspunkte mit drei RGBA16F-Renderzielen und unabhängigen
   Blendzuständen: Farb-/Antwortbuffer korrekt geschrieben; Biomfarbsprung im
   synthetischen Test um mehr als 65% vermindert, konstante Farbfelder unverändert,
@@ -91,8 +95,8 @@ geänderten Befehlen die native Autovervollständigung benutzen.
 | 4 | offene Nacht, keine Lichtquellen, alle acht Mondphasen | Gelände lesbar, kühles Licht, korrekte Phasen; kein heller Tageshimmel |
 | 5 | dunkle Höhle mit einzelnen Fackeln; Lichtlevel-Teststreifen 0–15 | Navigation möglich, Level 0 dunkler als 1; keine Spawn-Zusage ableiten |
 | 6 | Fackel, Laterne, Seelenlicht, Glowstone und Lava nebeneinander | Eigenfarben erhalten; keine behauptete farbige Lichtausbreitung |
-| 7 | Wasser bei Tag: seicht, tief, Fluss/Ozean/Sumpf | Biomtints unterscheidbar, Wellen dezent, Tiefe erhöht Opazität |
-| 8 | Wasser bei Nacht und Dämmerung | zurückhaltender Mond-/Sonnenglanz, keine falschen Spiegelobjekte |
+| 7 | Wasser bei Tag am Ufer mit flachen Steinen, tiefem Grund, Fluss/Ozean/Sumpf | sichtbarer seichter Grund mit bewegten Lichtmustern, Biomtints, steigende Deckkraft |
+| 8 | Blick tief über Wasser auf ein bewachsenes Ufer, bei Dämmerung und nachts | Reflexion sichtbarer Uferkanten, warmes Sonnenlicht, dezentes Mondlicht, weicher Übergang zum Himmel am Bildrand |
 | 9 | eintauchen, auftauchen, nach oben/unten sehen, schwimmen | graduelle Absorption, gute Sicht, kein harter Schwarz-/Blauwechsel |
 | 10 | Regen/Gewitter, Himmel und Wasser beobachten | mäßiger Dunst, Nässe nur plausibel exponiert, keine Blendspitzen |
 | 11 | Nether: Lavasee, dunkler Gang und Bauwerk | warme Stimmung, deutliche Lava, kein Sonnen-/Mondlicht |

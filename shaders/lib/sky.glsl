@@ -5,12 +5,15 @@ vec3 wfSky(vec3 direction) {
 #if WF_DIMENSION == 0
     float day = wfDay();
     float horizon = pow(1.0 - clamp(direction.y, 0.0, 1.0), 3.0);
-    vec3 zenith = mix(vec3(0.012, 0.023, 0.060), vec3(0.13, 0.34, 0.69), day);
-    vec3 low = mix(vec3(0.045, 0.066, 0.115), vec3(0.52, 0.66, 0.80), day);
-    float sunset = (1.0 - smoothstep(0.03, 0.40, abs(wfSunDir().y))) * horizon;
-    float towardsSun = pow(max(dot(direction, wfSunDir()), 0.0), 6.0);
+    vec3 zenith = mix(vec3(0.012, 0.023, 0.060), vec3(0.15, 0.37, 0.64), day);
+    vec3 low = mix(vec3(0.045, 0.066, 0.115), vec3(0.46, 0.63, 0.77), day);
+    vec3 sunDir = wfSunDir();
+    float sunset = (1.0 - smoothstep(0.02, 0.36, abs(sunDir.y))) * horizon;
+    float towardsSun = max(dot(direction, sunDir), 0.0);
     vec3 color = mix(zenith, low, horizon);
-    color = mix(color, vec3(0.80, 0.33, 0.10), sunset * (0.25 + towardsSun * 0.55));
+    color = mix(color, vec3(0.66, 0.35, 0.17), sunset * (0.12 + pow(towardsSun, 4.0) * 0.52));
+    float solarHaze = smoothstep(-0.02, 0.12, sunDir.y) * (1.0 - smoothstep(0.30, 0.80, sunDir.y));
+    color += vec3(0.66, 0.48, 0.25) * pow(towardsSun, 16.0) * solarHaze * (1.0 - rainStrength);
     return mix(color, vec3(wfLuma(color)) * vec3(0.88, 0.94, 1.0), rainStrength * 0.65);
 #elif WF_DIMENSION == -1
     return mix(wfLinear(fogColor), vec3(0.13, 0.035, 0.018), 0.25);
